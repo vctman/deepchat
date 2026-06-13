@@ -1,4 +1,5 @@
 import type { Phase, AgentConfig } from "../hooks/useDiscussion";
+import { backendLabel } from "../config/agents";
 
 interface Props {
   topic: string;
@@ -15,6 +16,9 @@ const phaseLabels: Record<Phase, string> = {
 };
 
 export function Header({ topic, phase, agents }: Props) {
+  const participants = agents.filter((agent) => agent.role !== "synthesizer");
+  const synthesizer = agents.find((agent) => agent.role === "synthesizer");
+
   return (
     <header className="header">
       <div className="header-left">
@@ -23,12 +27,18 @@ export function Header({ topic, phase, agents }: Props) {
       </div>
       <div className="header-right">
         <div className="agents-badges">
-          {agents.map((a) => (
+          {participants.map((a) => (
             <span key={a.id} className="agent-badge">
               {a.name}
-              <span className="badge-backend">{a.backend}</span>
+              <span className="badge-backend">{backendLabel(a)}</span>
             </span>
           ))}
+          {synthesizer && (
+            <span key={synthesizer.id} className="agent-badge">
+              {synthesizer.name}
+              <span className="badge-backend">{backendLabel(synthesizer)}</span>
+            </span>
+          )}
         </div>
         <span className={`phase-tag phase-${phase}`}>
           {phaseLabels[phase]}

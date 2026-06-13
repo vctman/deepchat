@@ -4,6 +4,13 @@ export interface AgentConfig {
   id: string;
   name: string;
   backend: string;
+  provider?: string;
+  model?: string;
+  baseURL?: string;
+  apiKeyEnv?: string;
+  apiKey?: string;
+  systemPrompt?: string;
+  role?: "participant" | "synthesizer";
 }
 
 export interface Message {
@@ -12,6 +19,8 @@ export interface Message {
   round: number;
   content: string;
   timestamp: number;
+  streaming?: boolean;
+  revealContent?: boolean;
 }
 
 export type Phase = "waiting" | "diverge" | "converge" | "synthesize" | "complete";
@@ -20,7 +29,7 @@ export type View = "home" | "discussing" | "review";
 export interface DiscussionSummary {
   id: string;
   topic: string;
-  agents: { id: string; name: string; backend: string }[];
+  agents: AgentConfig[];
   startedAt: number;
   completedAt?: number;
 }
@@ -35,6 +44,7 @@ export interface DiscussionState {
   history: DiscussionSummary[];
   reviewMessages: Message[];
   reviewTopic: string;
+  connections: { backend: string; ok: boolean }[];
   error: string | null;
 }
 
@@ -48,8 +58,27 @@ const initial: DiscussionState = {
   history: [],
   reviewMessages: [],
   reviewTopic: "",
+  connections: [],
   error: null,
 };
+
+function messageKey(
+  message: Pick<Message, "agentId" | "phase" | "round">
+): string {
+  return `${message.agentId}:${message.phase}:${message.round}`;
+}
+
+function upsertMessage(messages: Message[], nextMessage: Message): Message[] {
+  const key = messageKey(nextMessage);
+  const index = messages.findIndex((message) => messageKey(message) === key);
+  if (index === -1) {
+    return [...messages, nextMessage];
+  }
+
+  const next = [...messages];
+  next[index] = nextMessage;
+  return next;
+}
 
 export function useDiscussion() {
   const [state, setState] = useState<DiscussionState>(initial);
@@ -62,9 +91,18 @@ export function useDiscussion() {
     }
   }, []);
 
-  const submitTopic = useCallback((topic: string) => {
-    send("topic:submit", { topic });
-    setState((prev) => ({ ...prev, view: "discussing", phase: "waiting", messages: [], thinking: new Set(), topic, error: null }));
+  const submitTopic = useCallback((topic: string, agents?: AgentConfig[]) => {
+    send("topic:submit", { topic, agents });
+    setState((prev) => ({
+      ...prev,
+      view: "discussing",
+      phase: "waiting",
+      messages: [],
+      thinking: new Set(),
+      connections: [],
+      topic,
+      error: null,
+    }));
   }, [send]);
 
   const loadHistory = useCallback(() => {
@@ -76,7 +114,16 @@ export function useDiscussion() {
   }, [send]);
 
   const goHome = useCallback(() => {
-    setState((prev) => ({ ...prev, view: "home", phase: "waiting", messages: [], thinking: new Set(), topic: "", reviewMessages: [], reviewTopic: "" }));
+    setState((prev) => ({
+      ...prev,
+      view: "home",
+      phase: "waiting",
+      messages: [],
+      thinking: new Set(),
+      topic: "",
+      reviewMessages: [],
+      reviewTopic: "",
+    }));
     loadHistory();
   }, [loadHistory]);
 
@@ -87,7 +134,25 @@ export function useDiscussion() {
     setState((prev) => {
       switch (type) {
         case "discussion:start":
-          return { ...prev, view: "discussing", topic: payload.topic, agents: payload.agents, phase: "waiting", messages: [], thinking: new Set() };
+          return {
+            ...prev,
+            view: "discussing",
+            topic: payload.topic,
+            agents: payload.agents,
+            phase: "waiting",
+            messages: [],
+            thinking: new Set(),
+            connections: [],
+          };
+
+        case "preflight":
+          return {
+            ...prev,
+            connections: [
+              ...prev.connections.filter((c) => c.backend !== payload.backend),
+              { backend: payload.backend, ok: payload.ok },
+            ],
+          };
 
         case "phase:start":
           return { ...prev, phase: payload.phase };
@@ -101,17 +166,81 @@ export function useDiscussion() {
           return { ...prev, thinking: next };
         }
 
+        case "message:stream:start": {
+          const draft: Message = {
+            agentId: payload.agentId,
+            phase: payload.phase,
+            round: payload.round,
+            content: "",
+            timestamp: payload.timestamp,
+            streaming: true,
+          };
+          return { ...prev, messages: upsertMessage(prev.messages, draft) };
+        }
+
+        case "message:stream:chunk": {
+          const key = messageKey(payload);
+          const index = prev.messages.findIndex(
+            (message) => messageKey(message) === key
+          );
+          const draft: Message = {
+            agentId: payload.agentId,
+            phase: payload.phase,
+            round: payload.round,
+            content: payload.chunk,
+            timestamp: payload.timestamp,
+            streaming: true,
+          };
+
+          if (index === -1) {
+            return { ...prev, messages: [...prev.messages, draft] };
+          }
+
+          const next = [...prev.messages];
+          next[index] = {
+            ...next[index],
+            content: next[index].content + payload.chunk,
+            timestamp: payload.timestamp,
+            streaming: true,
+          };
+          return { ...prev, messages: next };
+        }
+
         case "message":
-          return { ...prev, messages: [...prev.messages, payload] };
+          {
+            const existing = prev.messages.find(
+              (message) => messageKey(message) === messageKey(payload)
+            );
+            return {
+              ...prev,
+              messages: upsertMessage(prev.messages, {
+                ...payload,
+                streaming: false,
+                revealContent: !existing,
+              }),
+            };
+          }
 
         case "discussion:complete":
-          return { ...prev, phase: "complete" };
+          return {
+            ...prev,
+            phase: "complete",
+            topic: payload.topic ?? prev.topic,
+            agents: payload.agents ?? prev.agents,
+            messages: payload.messages ?? prev.messages,
+          };
 
         case "history:list":
           return { ...prev, history: payload };
 
         case "history:load":
-          return { ...prev, view: "review", reviewMessages: payload.messages, reviewTopic: payload.topic, agents: payload.agents };
+          return {
+            ...prev,
+            view: "review",
+            reviewMessages: payload.messages,
+            reviewTopic: payload.topic,
+            agents: payload.agents,
+          };
 
         case "error":
           return { ...prev, error: payload.message };

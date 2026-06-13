@@ -10,6 +10,15 @@ export function createTerminalUI(
   let spinner: Ora | null = null;
 
   return {
+    onPreflight(backend: string, ok: boolean) {
+      spinner?.stop();
+      if (ok) {
+        console.log(chalk.green(`  ✓ ${backend} connected`));
+      } else {
+        console.log(chalk.red(`  ✗ ${backend} unavailable`));
+      }
+    },
+
     onPhaseStart(phase: Phase) {
       spinner?.stop();
       const label = phaseLabel(phase);

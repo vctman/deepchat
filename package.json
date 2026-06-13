@@ -1,6 +1,6 @@
 {
   "name": "deepchat",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Multi-agent discussion CLI — diverge, converge, synthesize",
   "type": "module",
   "bin": {
@@ -10,9 +10,12 @@
     "build": "tsc",
     "build:web": "cd web && npm install && npx vite build",
     "dev": "tsx src/index.ts",
+    "serve": "tsx src/index.ts serve",
     "start": "node dist/index.js"
   },
   "dependencies": {
+    "@ai-sdk/openai-compatible": "^2.0.50",
+    "ai": "^6.0.203",
     "chalk": "^5.4.1",
     "commander": "^13.1.0",
     "express": "^5.2.1",

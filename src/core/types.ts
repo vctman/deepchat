@@ -4,6 +4,13 @@ export interface AgentConfig {
   backend: string;
   model?: string;
   systemPrompt?: string;
+  role?: "participant" | "synthesizer";
+  provider?: "deepseek" | "kimi" | "minimax" | "gemini" | "custom" | string;
+  baseURL?: string;
+  apiKeyEnv?: string;
+  apiKey?: string;
+  headers?: Record<string, string>;
+  queryParams?: Record<string, string>;
 }
 
 export interface Message {
@@ -15,6 +22,21 @@ export interface Message {
 }
 
 export type Phase = "diverge" | "converge" | "synthesize" | "complete";
+
+export interface MessageStreamStart {
+  agentId: string;
+  phase: Phase;
+  round: number;
+  timestamp: number;
+}
+
+export interface MessageStreamChunk {
+  agentId: string;
+  phase: Phase;
+  round: number;
+  chunk: string;
+  timestamp: number;
+}
 
 export interface DiscussionState {
   id: string;
@@ -43,6 +65,8 @@ export interface InvokeOptions {
   systemPrompt?: string;
   model?: string;
   timeout?: number;
+  onStreamReset?: () => void;
+  onChunk?: (chunk: string) => void;
 }
 
 export interface AgentBackend {
@@ -51,8 +75,11 @@ export interface AgentBackend {
 }
 
 export interface DiscussionEvents {
+  onPreflight?: (backend: string, ok: boolean) => void;
   onPhaseStart?: (phase: Phase) => void;
   onAgentStart?: (agentId: string, phase: Phase, round: number) => void;
   onAgentDone?: (agentId: string, phase: Phase, round: number) => void;
+  onMessageStreamStart?: (message: MessageStreamStart) => void;
+  onMessageStreamChunk?: (chunk: MessageStreamChunk) => void;
   onMessage?: (message: Message) => void;
 }

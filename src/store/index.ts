@@ -6,7 +6,7 @@ import { generateReport } from "../report/markdown.js";
 export interface DiscussionSummary {
   id: string;
   topic: string;
-  agents: { id: string; name: string; backend: string }[];
+  agents: AgentConfig[];
   startedAt: number;
   completedAt?: number;
 }
@@ -52,6 +52,9 @@ export function listDiscussions(): DiscussionSummary[] {
           id: a.id,
           name: a.name,
           backend: a.backend,
+          provider: a.provider,
+          model: a.model,
+          role: a.role,
         })),
         startedAt: state.startedAt,
         completedAt: state.completedAt,

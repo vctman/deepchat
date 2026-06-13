@@ -4,6 +4,12 @@ export function generateReport(state: DiscussionState): string {
   const agentNames = new Map(
     state.agents.map((a) => [a.id, a.name])
   );
+  const participants = state.agents.filter(
+    (agent) => agent.role !== "synthesizer"
+  );
+  const synthesizer = state.agents.find(
+    (agent) => agent.role === "synthesizer"
+  );
   const duration = state.completedAt
     ? Math.round((state.completedAt - state.startedAt) / 1000)
     : 0;
@@ -18,7 +24,10 @@ export function generateReport(state: DiscussionState): string {
   lines.push(`|---|---|`);
   lines.push(`| **Date** | ${new Date(state.startedAt).toISOString().slice(0, 10)} |`);
   lines.push(`| **Duration** | ${formatDuration(duration)} |`);
-  lines.push(`| **Agents** | ${state.agents.map((a) => `${a.name} (${a.backend})`).join(", ")} |`);
+  lines.push(`| **Participants** | ${participants.map((a) => `${a.name} (${backendLabel(a)})`).join(", ")} |`);
+  if (synthesizer) {
+    lines.push(`| **Synthesizer** | ${synthesizer.name} (${backendLabel(synthesizer)}) |`);
+  }
   lines.push(`| **Converge Rounds** | ${countConvergeRounds(state)} |`);
   lines.push(``);
   lines.push(`---`);
@@ -94,4 +103,15 @@ function countConvergeRounds(state: DiscussionState): number {
   return convergeMessages.length
     ? Math.max(...convergeMessages.map((m) => m.round))
     : 0;
+}
+
+function backendLabel(agent: AgentConfig): string {
+  if (isApiBackend(agent.backend)) {
+    return [agent.provider ?? agent.backend, agent.model].filter(Boolean).join(" / ");
+  }
+  return agent.backend;
+}
+
+function isApiBackend(backend: string): boolean {
+  return ["api", "custom", "deepseek", "kimi", "moonshot", "minimax", "gemini"].includes(backend);
 }

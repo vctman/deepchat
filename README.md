@@ -5,7 +5,7 @@ Multi-agent discussion CLI & Web UI — let AI agents explore topics through **d
 ## Features
 
 - **Multi-Agent Discussion**: Multiple AI agents with distinct personas debate a topic
-- **Pluggable Backends**: Claude Code CLI and Codex CLI, extensible via registry
+- **Pluggable Backends**: local agent CLIs plus API-key providers through OpenAI-compatible endpoints
 - **Discussion Flow**: Diverge (independent exploration) → Converge (multi-round critique) → Synthesize (final integration)
 - **Web UI**: Real-time timeline view, topic input, discussion history
 - **CLI**: Full-featured command-line interface with terminal progress indicators
@@ -18,10 +18,10 @@ npm install
 npm run build:web
 
 # Web UI mode (recommended)
-npx tsx src/index.ts serve
+npm run dev -- serve
 
 # CLI mode
-npx tsx src/index.ts discuss "Should we use microservices or a monolith?"
+npm run dev -- discuss "Should we use microservices or a monolith?"
 ```
 
 ## Commands
@@ -46,7 +46,7 @@ deepchat init
 
 ```
 src/
-├── agents/backends/   # Pluggable CLI backends (Claude, Codex)
+├── agents/backends/   # Pluggable backends (Claude/Codex CLI, API providers)
 ├── cli/               # Commander.js CLI commands
 ├── core/              # Discussion engine (types, phases, orchestrator)
 ├── server/            # Express + WebSocket server
@@ -67,21 +67,70 @@ Default agents are in `configs/default-agents.json`. Create your own:
 ```json
 [
   {
-    "id": "analyst",
-    "name": "The Analyst",
+    "id": "strategist",
+    "name": "The Strategist",
     "backend": "claude",
-    "systemPrompt": "You are a rigorous analytical thinker..."
+    "role": "participant",
+    "systemPrompt": "You are a strategic analyst..."
   },
   {
-    "id": "creative",
-    "name": "The Creative",
-    "backend": "codex",
-    "systemPrompt": "You are a creative lateral thinker..."
+    "id": "synthesizer",
+    "name": "The Synthesis Editor",
+    "backend": "claude",
+    "role": "synthesizer",
+    "systemPrompt": "You are a neutral synthesis editor..."
   }
 ]
 ```
 
-Supported backends: `claude` (Claude Code CLI), `codex` (Codex CLI). Custom backends can be registered via `registerBackend()`.
+Agents with `role: "participant"` join the diverge and converge phases. A single `role: "synthesizer"` agent can be configured to write the final synthesis without participating in the earlier debate. If no synthesizer is configured, DeepChat falls back to the first agent for synthesis.
+
+Supported local CLI backends: `claude` (Claude Code CLI), `codex` (Codex CLI). Additional backends can be registered via `registerBackend()`.
+
+### API Provider Backends
+
+DeepChat also supports API-key model providers via the Vercel AI SDK and OpenAI-compatible chat endpoints.
+
+Built-in API backend names:
+
+| Backend | Default model | API key env |
+|---|---|---|
+| `deepseek` | `deepseek-chat` | `DEEPSEEK_API_KEY` |
+| `kimi` / `moonshot` | `kimi-k2.5` | `KIMI_API_KEY` or `MOONSHOT_API_KEY` |
+| `minimax` | `MiniMax-M2` | `MINIMAX_API_KEY` |
+| `gemini` | `gemini-2.5-flash` | `GEMINI_API_KEY` or `GOOGLE_GENERATIVE_AI_API_KEY` |
+| `custom` | configured per agent | configured per agent |
+
+Example:
+
+```json
+{
+  "id": "deepseek-strategist",
+  "name": "DeepSeek Strategist",
+  "backend": "deepseek",
+  "model": "deepseek-chat",
+  "role": "participant",
+  "systemPrompt": "You are a strategic analyst..."
+}
+```
+
+Custom OpenAI-compatible provider:
+
+```json
+{
+  "id": "custom-agent",
+  "name": "Custom Agent",
+  "backend": "custom",
+  "provider": "my-provider",
+  "baseURL": "https://api.example.com/v1",
+  "apiKeyEnv": "MY_PROVIDER_API_KEY",
+  "model": "my-chat-model",
+  "role": "participant",
+  "systemPrompt": "You are a focused domain expert."
+}
+```
+
+See `configs/api-agents.example.json` for a mixed-provider example.
 
 ## Requirements
 
@@ -92,9 +141,8 @@ Supported backends: `claude` (Claude Code CLI), `codex` (Codex CLI). Custom back
 
 ```bash
 npm install
-cd web && npm install && cd ..
-npm run build:web    # Build frontend
-npm run dev -- serve # Run server in dev mode
+npm run build:web    # Build frontend (installs web deps + vite build)
+npm run dev -- serve # Run server in dev mode (alias: npm run serve)
 ```
 
 ## License

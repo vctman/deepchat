@@ -45,6 +45,21 @@ export async function runConvergePhase(
         const content = await backend.invoke(prompt, {
           systemPrompt: agent.systemPrompt,
           model: agent.model,
+          onStreamReset: () =>
+            events?.onMessageStreamStart?.({
+              agentId: agent.id,
+              phase: "converge",
+              round,
+              timestamp: Date.now(),
+            }),
+          onChunk: (chunk) =>
+            events?.onMessageStreamChunk?.({
+              agentId: agent.id,
+              phase: "converge",
+              round,
+              chunk,
+              timestamp: Date.now(),
+            }),
         });
 
         const message: Message = {

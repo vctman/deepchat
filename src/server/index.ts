@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import type { BroadcastFn, WsEvent } from "./ws-events.js";
 import { runFromWeb, isRunning } from "./runner.js";
 import { listDiscussions, loadDiscussion } from "../store/index.js";
+import type { AgentConfig } from "../core/types.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -41,8 +42,9 @@ export function startServer(port = 3210): Promise<ServerHandle> {
         try {
           const msg = JSON.parse(raw.toString());
           handleClientMessage(msg, ws, broadcast);
-        } catch {
-          ws.send(JSON.stringify({ type: "error", payload: { message: "Invalid message" } }));
+        } catch (err) {
+          const message = err instanceof Error ? err.message : "Invalid message";
+          ws.send(JSON.stringify({ type: "error", payload: { message } }));
         }
       });
 
@@ -83,7 +85,8 @@ export function startServer(port = 3210): Promise<ServerHandle> {
             return;
           }
           eventLog.length = 0;
-          runFromWeb(topic, broadcast).catch((err) => {
+          const agents = parseAgentsOverride(msg.payload?.agents);
+          runFromWeb(topic, broadcast, agents).catch((err) => {
             broadcast({ type: "error", payload: { message: err.message } });
           });
           break;
@@ -112,4 +115,30 @@ export function startServer(port = 3210): Promise<ServerHandle> {
       }
     }
   });
+}
+
+function parseAgentsOverride(value: unknown): AgentConfig[] | undefined {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value)) {
+    throw new Error("Agents must be an array");
+  }
+
+  const agents = value.map((agent, index) => {
+    if (
+      !agent ||
+      typeof agent !== "object" ||
+      typeof (agent as AgentConfig).id !== "string" ||
+      typeof (agent as AgentConfig).name !== "string" ||
+      typeof (agent as AgentConfig).backend !== "string"
+    ) {
+      throw new Error(`Invalid agent config at index ${index}`);
+    }
+    return agent as AgentConfig;
+  });
+
+  if (agents.length === 0) {
+    throw new Error("At least one agent is required");
+  }
+
+  return agents;
 }

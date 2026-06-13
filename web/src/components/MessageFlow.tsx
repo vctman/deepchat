@@ -19,16 +19,21 @@ export function MessageFlow({ messages, agents, thinking, phase }: Props) {
   const bottomRef = useRef<HTMLDivElement>(null);
   const agentMap = new Map(agents.map((a) => [a.id, a]));
   const colorMap = new Map(agents.map((a, i) => [a.id, i]));
+  const streamingAgents = new Set(
+    messages
+      .filter((message) => message.streaming)
+      .map((message) => message.agentId)
+  );
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages.length, thinking.size]);
+  }, [messages, thinking.size]);
 
   let lastPhaseKey = "";
 
   return (
     <div className="timeline">
-      {messages.map((msg, i) => {
+      {messages.map((msg) => {
         const phaseKey =
           msg.phase === "converge"
             ? `converge-${msg.round}`
@@ -38,7 +43,10 @@ export function MessageFlow({ messages, agents, thinking, phase }: Props) {
 
         const agent = agentMap.get(msg.agentId);
         return (
-          <div key={i} className="timeline-entry fade-in">
+          <div
+            key={`${msg.agentId}-${msg.phase}-${msg.round}`}
+            className="timeline-entry fade-in"
+          >
             {showHeader && (
               <div className="timeline-phase-header">
                 <span className="timeline-phase-dot" />
@@ -56,6 +64,8 @@ export function MessageFlow({ messages, agents, thinking, phase }: Props) {
               phase={msg.phase}
               round={msg.round}
               colorIndex={colorMap.get(msg.agentId) ?? 0}
+              isThinking={msg.streaming}
+              revealContent={msg.revealContent}
             />
           </div>
         );
@@ -63,22 +73,24 @@ export function MessageFlow({ messages, agents, thinking, phase }: Props) {
 
       {thinking.size > 0 && (
         <div className="timeline-thinking">
-          {[...thinking].map((agentId) => {
-            const agent = agentMap.get(agentId);
-            return (
-              <AgentCard
-                key={agentId}
-                agentId={agentId}
-                agentName={agent?.name ?? agentId}
-                backend={agent?.backend ?? ""}
-                content=""
-                phase={phase}
-                round={0}
-                colorIndex={colorMap.get(agentId) ?? 0}
-                isThinking
-              />
-            );
-          })}
+          {[...thinking]
+            .filter((agentId) => !streamingAgents.has(agentId))
+            .map((agentId) => {
+              const agent = agentMap.get(agentId);
+              return (
+                <AgentCard
+                  key={agentId}
+                  agentId={agentId}
+                  agentName={agent?.name ?? agentId}
+                  backend={agent?.backend ?? ""}
+                  content=""
+                  phase={phase}
+                  round={0}
+                  colorIndex={colorMap.get(agentId) ?? 0}
+                  isThinking
+                />
+              );
+            })}
         </div>
       )}
 

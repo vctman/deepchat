@@ -2,9 +2,10 @@ import { useState, type FormEvent } from "react";
 
 interface Props {
   onSubmit: (topic: string) => void;
+  disabled?: boolean;
 }
 
-export function TopicInput({ onSubmit }: Props) {
+export function TopicInput({ onSubmit, disabled }: Props) {
   const [value, setValue] = useState("");
 
   const handleSubmit = (e: FormEvent) => {
@@ -26,7 +27,7 @@ export function TopicInput({ onSubmit }: Props) {
         onChange={(e) => setValue(e.target.value)}
         autoFocus
       />
-      <button type="submit" className="topic-btn" disabled={!value.trim()}>
+      <button type="submit" className="topic-btn" disabled={!value.trim() || disabled}>
         Start Discussion
       </button>
     </form>

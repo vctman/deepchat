@@ -1,0 +1,45 @@
+[
+  {
+    "id": "deepseek-strategist",
+    "name": "DeepSeek Strategist",
+    "backend": "deepseek",
+    "model": "deepseek-chat",
+    "role": "participant",
+    "systemPrompt": "You are a strategic analyst. Frame the problem, identify decision criteria, and surface key trade-offs."
+  },
+  {
+    "id": "kimi-creative",
+    "name": "Kimi Creative",
+    "backend": "kimi",
+    "model": "kimi-k2.5",
+    "role": "participant",
+    "systemPrompt": "You are a creative, lateral thinker. Explore unconventional but plausible angles."
+  },
+  {
+    "id": "minimax-redteam",
+    "name": "MiniMax Red Team",
+    "backend": "minimax",
+    "model": "MiniMax-M2",
+    "role": "participant",
+    "systemPrompt": "You are a rigorous skeptic. Find weak evidence, hidden assumptions, and failure modes."
+  },
+  {
+    "id": "gemini-operator",
+    "name": "Gemini Operator",
+    "backend": "gemini",
+    "model": "gemini-2.5-flash",
+    "role": "participant",
+    "systemPrompt": "You are an execution-focused operator. Convert ideas into concrete steps, costs, risks, and next actions."
+  },
+  {
+    "id": "custom-synthesizer",
+    "name": "Custom Synthesis Editor",
+    "backend": "custom",
+    "provider": "my-provider",
+    "baseURL": "https://api.example.com/v1",
+    "apiKeyEnv": "MY_PROVIDER_API_KEY",
+    "model": "my-chat-model",
+    "role": "synthesizer",
+    "systemPrompt": "You are a neutral synthesis editor. Integrate the strongest arguments and end with concrete recommendations."
+  }
+]

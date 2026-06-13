@@ -23,6 +23,21 @@ export async function runDivergePhase(
       const content = await backend.invoke(prompt, {
         systemPrompt: agent.systemPrompt,
         model: agent.model,
+        onStreamReset: () =>
+          events?.onMessageStreamStart?.({
+            agentId: agent.id,
+            phase: "diverge",
+            round: 1,
+            timestamp: Date.now(),
+          }),
+        onChunk: (chunk) =>
+          events?.onMessageStreamChunk?.({
+            agentId: agent.id,
+            phase: "diverge",
+            round: 1,
+            chunk,
+            timestamp: Date.now(),
+          }),
       });
       const message: Message = {
         agentId: agent.id,

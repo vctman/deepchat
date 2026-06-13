@@ -1,13 +1,26 @@
+import { useCallback, useState } from "react";
 import { useDiscussion } from "./hooks/useDiscussion";
+import type { AgentConfig } from "./hooks/useDiscussion";
 import { Header } from "./components/Header";
 import { PhaseIndicator } from "./components/PhaseIndicator";
 import { MessageFlow } from "./components/MessageFlow";
 import { TopicInput } from "./components/TopicInput";
 import { HistoryList } from "./components/HistoryList";
+import { DiscussionSetup } from "./components/DiscussionSetup";
 import "./styles/global.css";
 
 export function App() {
   const { state, submitTopic, loadRecord, goHome } = useDiscussion();
+  const [configuredAgents, setConfiguredAgents] = useState<AgentConfig[]>([]);
+  const [setupValid, setSetupValid] = useState(false);
+  const handleAgentsChange = useCallback((agents: AgentConfig[], valid: boolean) => {
+    setConfiguredAgents(agents);
+    setSetupValid(valid);
+  }, []);
+  const handleSubmitTopic = useCallback(
+    (topic: string) => submitTopic(topic, configuredAgents),
+    [configuredAgents, submitTopic]
+  );
 
   if (state.view === "home") {
     return (
@@ -22,7 +35,8 @@ export function App() {
             <h2 className="home-title">Multi-Agent Discussion</h2>
             <p className="home-subtitle">Enter a topic and let AI agents explore it through diverge → converge → synthesize.</p>
           </div>
-          <TopicInput onSubmit={submitTopic} />
+          <DiscussionSetup onAgentsChange={handleAgentsChange} />
+          <TopicInput onSubmit={handleSubmitTopic} disabled={!setupValid} />
           {state.error && <p className="error-msg">{state.error}</p>}
           <HistoryList items={state.history} onSelect={loadRecord} />
         </main>
@@ -57,6 +71,15 @@ export function App() {
   return (
     <div className="app">
       <Header topic={state.topic} phase={state.phase} agents={state.agents} />
+      {state.connections.length > 0 && (
+        <div className="connections">
+          {state.connections.map((c) => (
+            <span key={c.backend} className={`conn ${c.ok ? "conn-ok" : "conn-bad"}`}>
+              {c.ok ? "●" : "○"} {c.backend} {c.ok ? "connected" : "unavailable"}
+            </span>
+          ))}
+        </div>
+      )}
       <PhaseIndicator current={state.phase} />
       <main className="main">
         <MessageFlow
